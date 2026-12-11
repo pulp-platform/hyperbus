@@ -22,6 +22,14 @@ dependencies:
 
 sources:
   files:
+    - target: ihp13
+      files:
+        - target/ihp13/sourcecode/tc_clk.sv
+
+    - target: all(ihp13,not(test),not(hyperbus_exclude_dline))
+      files:
+        - target/ihp13/sourcecode/hyperbus_delay.blackbox.sv
+
     - target: all(fpga,not(hyperbus_dline))
       defines:
         FPGA_EMUL: ~
@@ -40,7 +48,7 @@ sources:
       files:
         - models/configurable_delay.behav.sv
 
-    - target: any(test,all(not(hyperbus_exclude_dline),not(all(xilinx,hyperbus_dline))))
+    - target: any(test,all(not(ihp13),not(hyperbus_exclude_dline),not(all(xilinx,hyperbus_dline))))
       files:
         - src/backend/hyperbus_delay.sv
 
@@ -65,6 +73,10 @@ sources:
     - src/hyperbus_synchronous.sv
     - src/hyperbus_asynchronous.sv
     - src/hyperbus_isochronous.sv
+
+    - target: ihp13_backend
+      files:
+        - target/ihp13/sourcecode/hyperbus_backend_macro.sv
 
     - target: hyper_test
       files:
