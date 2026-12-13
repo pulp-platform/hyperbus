@@ -1,5 +1,5 @@
 addrmap hyperbus_cfg_regs {
-    desc = "HyperBus controller configuration register map. Enabled chip ranges must be 4 MiB aligned, ordered by chip-select index, and non-overlapping.";
+    desc = "HyperBus controller configuration register map. Enabled chip ranges must be 4 MiB aligned, ordered by chip-select index, and non-overlapping. Until frontend_cfg.full_decode is set, only address bits [30:0] of requests and ranges are decoded.";
 
     reg ip_version {
         desc = "IP version (major.minor.patch.revision).";
@@ -11,7 +11,7 @@ addrmap hyperbus_cfg_regs {
     reg reg_if_version {
         desc = "Register interface version.";
         field { sw = r; hw = r; reset = 16'd1; } major[31:16];
-        field { sw = r; hw = r; reset = 16'd0; } minor[15:0];
+        field { sw = r; hw = r; reset = 16'd1; } minor[15:0];
     };
     reg capability {
         desc = "Hardware-provided implementation capabilities.";
@@ -38,8 +38,9 @@ addrmap hyperbus_cfg_regs {
         field { sw = r; hw = rw; reset = 1'b0; } dirty;
     };
     reg frontend_cfg {
-        desc = "Frontend configuration. dual_phy must be 0 or 1.";
+        desc = "Frontend configuration. dual_phy and full_decode must be 0 or 1.";
         field { sw = rw; hw = r; reset = 1'b1; } dual_phy;
+        field { desc = "Decode all address bits. While clear, only bits [30:0] are decoded, so the reset ranges serve any 2 GiB-aligned base."; sw = rw; hw = r; reset = 1'b0; } full_decode[8:8];
     };
     reg clock_cfg {
         desc = "Backend clock-divider configuration, active when capability.clock_divider is set; divider values must be at least 2.";

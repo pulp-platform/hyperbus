@@ -91,7 +91,7 @@ module hyperbus_cfg_regs_tb;
         reg_read(32'h000, data);
         if (data != 32'h0001_0000) $fatal(1, "IP version reset mismatch: %h", data);
         reg_read(32'h004, data);
-        if (data != 32'h0001_0000) $error("REG_IF version reset mismatch: %h", data);
+        if (data != 32'h0001_0001) $error("REG_IF version reset mismatch: %h", data);
         reg_read(32'h008, data);
         if (data != 32'h00ff_0204) $error("capability fields mismatch: %h", data);
         reg_read(32'h400, data);

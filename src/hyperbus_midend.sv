@@ -348,6 +348,22 @@ module hyperbus_midend #(
         end
     end
 
+    // Requests and rules share one mask; a rule bound masked to 0 is open-ended.
+    host_addr_t decode_mask;
+    host_ext_addr_t decode_end;
+    rule_t [hyperbus_pkg::HyperNumChips-1:0] chip_rules;
+    assign decode_mask = frontend_cfg_i.full_decode ? '1 :
+        host_addr_t'((host_ext_addr_t'(1) << hyperbus_pkg::HyperNarrowDecodeWidth) - 1);
+    assign decode_end = host_ext_addr_t'(decode_mask) + 1'b1;
+
+    always_comb begin : proc_chip_rules
+        chip_rules = chip_rules_i;
+        for (int unsigned i = 0; i < hyperbus_pkg::HyperNumChips; i++) begin
+            chip_rules[i].start_addr &= decode_mask;
+            chip_rules[i].end_addr &= decode_mask;
+        end
+    end
+
     always_comb begin : proc_cmd_req
         cmd_req = host_cmd_i;
         // Validate only the memory target of Compare, not its outbound operand
@@ -362,6 +378,7 @@ module hyperbus_midend #(
         if (atomic_active) begin
             cmd_req = atomic_cmd;
         end
+        cmd_req.addr &= decode_mask;
     end
 
     // Cover every aligned PHY group touched by the host transaction.
@@ -376,8 +393,8 @@ module hyperbus_midend #(
         req_phy_burst = hyperbus_pkg::hyper_blen_t'(req_phy_bytes >> 1);
         req_phy_end_addr = req_phy_first_ext + req_phy_bytes;
         req_phy_last_addr = host_addr_t'(req_phy_end_addr - 1'b1);
-        req_addr_overflow = (req_last_addr > (host_ext_addr_t'(1) << HostAddrWidth)) ||
-                            (req_phy_end_addr > (host_ext_addr_t'(1) << HostAddrWidth));
+        req_addr_overflow = (req_last_addr > decode_end) ||
+                            (req_phy_end_addr > decode_end);
     end
 
     // Decode only enabled rules; common_cells addr_decode has no per-rule enable.
@@ -389,16 +406,16 @@ module hyperbus_midend #(
 
         for (int unsigned i = 0; i < hyperbus_pkg::HyperNumChips; i++) begin
             if (frontend_cfg_i.chip[i].enable &&
-                (req_phy_first_addr >= chip_rules_i[i].start_addr) &&
-                ((req_phy_first_addr < chip_rules_i[i].end_addr) ||
-                 (chip_rules_i[i].end_addr == '0))) begin
+                (req_phy_first_addr >= chip_rules[i].start_addr) &&
+                ((req_phy_first_addr < chip_rules[i].end_addr) ||
+                 (chip_rules[i].end_addr == '0))) begin
                 cmd_chip_sel_idx = chip_sel_idx_t'(i);
                 cmd_dec_valid = 1'b1;
             end
             if (frontend_cfg_i.chip[i].enable &&
-                (req_phy_last_addr >= chip_rules_i[i].start_addr) &&
-                ((req_phy_last_addr < chip_rules_i[i].end_addr) ||
-                 (chip_rules_i[i].end_addr == '0))) begin
+                (req_phy_last_addr >= chip_rules[i].start_addr) &&
+                ((req_phy_last_addr < chip_rules[i].end_addr) ||
+                 (chip_rules[i].end_addr == '0))) begin
                 cmd_end_chip_sel_idx = chip_sel_idx_t'(i);
                 cmd_end_dec_valid = 1'b1;
             end
@@ -409,10 +426,10 @@ module hyperbus_midend #(
     always_comb begin : proc_req_rule_range
         cmd_rule_end_addr = req_phy_first_ext;
         if (cmd_dec_valid) begin
-            cmd_rule_end_addr = (chip_rules_i[cmd_chip_sel_idx].end_addr == '0) ?
-                                (host_ext_addr_t'(1) << HostAddrWidth) :
+            cmd_rule_end_addr = (chip_rules[cmd_chip_sel_idx].end_addr == '0) ?
+                                decode_end :
                                 host_ext_addr_t'(
-                                    chip_rules_i[cmd_chip_sel_idx].end_addr);
+                                    chip_rules[cmd_chip_sel_idx].end_addr);
         end
         covered_rule_end_addr = cmd_rule_end_addr;
 
@@ -423,13 +440,13 @@ module hyperbus_midend #(
         for (int unsigned i = 0; i < hyperbus_pkg::HyperNumChips; i++) begin
             if ((i > cmd_chip_sel_idx) && (i <= cmd_end_chip_sel_idx) &&
                 frontend_cfg_i.chip[i].enable) begin
-                if (host_ext_addr_t'(chip_rules_i[i].start_addr) !=
+                if (host_ext_addr_t'(chip_rules[i].start_addr) !=
                     covered_rule_end_addr) begin
                     req_range_valid = 1'b0;
                 end
-                covered_rule_end_addr = (chip_rules_i[i].end_addr == '0) ?
-                    (host_ext_addr_t'(1) << HostAddrWidth) :
-                    host_ext_addr_t'(chip_rules_i[i].end_addr);
+                covered_rule_end_addr = (chip_rules[i].end_addr == '0) ?
+                    decode_end :
+                    host_ext_addr_t'(chip_rules[i].end_addr);
             end
         end
     end
