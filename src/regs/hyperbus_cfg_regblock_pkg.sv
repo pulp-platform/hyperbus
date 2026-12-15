@@ -221,7 +221,12 @@ package hyperbus_cfg_regblock_pkg;
     } hyperbus_cfg_regs__frontend_cfg__dual_phy__out_t;
 
     typedef struct {
+        logic value;
+    } hyperbus_cfg_regs__frontend_cfg__full_decode__out_t;
+
+    typedef struct {
         hyperbus_cfg_regs__frontend_cfg__dual_phy__out_t dual_phy;
+        hyperbus_cfg_regs__frontend_cfg__full_decode__out_t full_decode;
     } hyperbus_cfg_regs__frontend_cfg__out_t;
 
     typedef struct {

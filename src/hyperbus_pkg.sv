@@ -6,6 +6,8 @@ package hyperbus_pkg;
 
     // The register map and physical interface expose every supported chip select.
     localparam int unsigned HyperNumChips = 4;
+    // Decoded address bits until FRONTEND_CFG.full_decode: reset ranges then hit any 2 GiB-aligned base
+    localparam int unsigned HyperNarrowDecodeWidth = 31;
 
     ////////////////////////////
     // Host-side transaction //
@@ -77,6 +79,7 @@ package hyperbus_pkg;
     typedef struct packed {
         chip_frontend_cfg_t [HyperNumChips-1:0] chip;
         logic                                  dual_phy;
+        logic                                  full_decode;
         logic [7:0]                            divider;
     } frontend_cfg_t;
 

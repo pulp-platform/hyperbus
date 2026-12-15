@@ -287,6 +287,10 @@ module hyperbus_cfg_regblock (
                     logic next;
                     logic load_next;
                 } dual_phy;
+                struct {
+                    logic next;
+                    logic load_next;
+                } full_decode;
             } frontend_cfg;
         } frontend;
         struct {
@@ -675,6 +679,9 @@ module hyperbus_cfg_regblock (
                 struct {
                     logic value;
                 } dual_phy;
+                struct {
+                    logic value;
+                } full_decode;
             } frontend_cfg;
         } frontend;
         struct {
@@ -947,7 +954,7 @@ module hyperbus_cfg_regblock (
     assign hwif_out.global_cfg.ip_version.patch.value = 8'h0;
     assign hwif_out.global_cfg.ip_version.minor.value = 8'h1;
     assign hwif_out.global_cfg.ip_version.major.value = 8'h0;
-    assign hwif_out.global_cfg.reg_if_version.minor.value = 16'h0;
+    assign hwif_out.global_cfg.reg_if_version.minor.value = 16'h1;
     assign hwif_out.global_cfg.reg_if_version.major.value = 16'h1;
     // Field: hyperbus_cfg_regs.global_cfg.capability.num_chips
     always_comb begin
@@ -1329,6 +1336,29 @@ module hyperbus_cfg_regblock (
         end
     end
     assign hwif_out.frontend.frontend_cfg.dual_phy.value = field_storage.frontend.frontend_cfg.dual_phy.value;
+    // Field: hyperbus_cfg_regs.frontend.frontend_cfg.full_decode
+    always_comb begin
+        automatic logic [0:0] next_c;
+        automatic logic load_next_c;
+        next_c = field_storage.frontend.frontend_cfg.full_decode.value;
+        load_next_c = '0;
+        if(decoded_reg_strb.frontend.frontend_cfg && decoded_req_is_wr) begin // SW write
+            next_c = (field_storage.frontend.frontend_cfg.full_decode.value & ~decoded_wr_biten[8:8]) | (decoded_wr_data[8:8] & decoded_wr_biten[8:8]);
+            load_next_c = '1;
+        end
+        field_combo.frontend.frontend_cfg.full_decode.next = next_c;
+        field_combo.frontend.frontend_cfg.full_decode.load_next = load_next_c;
+    end
+    always_ff @(posedge clk or negedge arst_n) begin
+        if(~arst_n) begin
+            field_storage.frontend.frontend_cfg.full_decode.value <= 1'h0;
+        end else begin
+            if(field_combo.frontend.frontend_cfg.full_decode.load_next) begin
+                field_storage.frontend.frontend_cfg.full_decode.value <= field_combo.frontend.frontend_cfg.full_decode.next;
+            end
+        end
+    end
+    assign hwif_out.frontend.frontend_cfg.full_decode.value = field_storage.frontend.frontend_cfg.full_decode.value;
     // Field: hyperbus_cfg_regs.backend.clock_cfg.divider
     always_comb begin
         automatic logic [7:0] next_c;
@@ -2761,7 +2791,7 @@ module hyperbus_cfg_regblock (
             readback_data_var[31:24] = 8'h0;
         end
         if(rd_mux_addr == 12'h4) begin
-            readback_data_var[15:0] = 16'h0;
+            readback_data_var[15:0] = 16'h1;
             readback_data_var[31:16] = 16'h1;
         end
         if(rd_mux_addr == 12'h8) begin
@@ -2787,6 +2817,7 @@ module hyperbus_cfg_regblock (
         end
         if(rd_mux_addr == 12'h100) begin
             readback_data_var[0] = field_storage.frontend.frontend_cfg.dual_phy.value;
+            readback_data_var[8] = field_storage.frontend.frontend_cfg.full_decode.value;
         end
         if(rd_mux_addr == 12'h200) begin
             readback_data_var[7:0] = field_storage.backend.clock_cfg.divider.value;

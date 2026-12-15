@@ -114,6 +114,9 @@ module hyperbus_cfg_regs #(
             if ((cfg_addr == 12'h100) && reg_req_i.wstrb[0]) begin
                 cfg_value_valid &= reg_req_i.wdata[7:0] <= 8'd1;
             end
+            if ((cfg_addr == 12'h100) && reg_req_i.wstrb[1]) begin
+                cfg_value_valid &= reg_req_i.wdata[15:8] <= 8'd1;
+            end
             if ((cfg_addr == 12'h200) && reg_req_i.wstrb[0]) begin
                 cfg_value_valid &= reg_req_i.wdata[7:0] >= 8'd2;
             end
@@ -240,6 +243,7 @@ module hyperbus_cfg_regs #(
 
         frontend_cfg_o.dual_phy = (NumPhys == 2) &&
             cfg_hwif_out.frontend.frontend_cfg.dual_phy.value;
+        frontend_cfg_o.full_decode = cfg_hwif_out.frontend.frontend_cfg.full_decode.value;
         frontend_cfg_o.divider = cfg_hwif_out.backend.clock_cfg.divider.value;
 
         phy_cfg_o.dual_phy = frontend_cfg_o.dual_phy;

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 Historical entries cover tags with or without GitHub releases. Dates use tag
 timestamps for annotated tags, otherwise the tagged commit date.
 
+## Unreleased
+
+### Changed
+
+- Decode only address bits [30:0] until `FRONTEND_CFG.full_decode` is set, so the reset
+  chip ranges serve any 2 GiB-aligned base without configuration.
+
 ## [0.1.0] - 2026-10-26
 
 Controller redesign; not a drop-in replacement for 0.0.x.

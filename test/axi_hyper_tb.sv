@@ -1139,6 +1139,36 @@ module axi_hyper_tb
     apply_config(reg_drv);
   endtask
 
+  // Reset ranges decode only address bits [30:0], so DRAM at 0x8000_0000 works unconfigured.
+  task automatic check_reset_decode(input axi_ctrl_master_t axi_drv);
+    localparam axi_addr_t ResetAddr = axi_addr_t'(32'h8000_0100);
+    localparam logic [63:0] TestData = 64'hfeed_face_cafe_f00d;
+
+    $display("===========================");
+    $display("= Reset address decode    =");
+    $display("===========================");
+
+    axi_write_subword(axi_drv, ResetAddr, TestData, 3);
+    axi_check_subword(axi_drv, ResetAddr, TestData, 3);
+  endtask
+
+  // With full decode, the narrow-window alias of the DRAM base must miss.
+  task automatic check_full_decode(input axi_ctrl_master_t axi_drv);
+    axi_ctrl_master_t::ax_beat_t ax = new();
+    axi_ctrl_master_t::r_beat_t r;
+
+    ax.ax_addr  = axi_addr_t'(32'h0000_0100);
+    ax.ax_id    = '0;
+    ax.ax_len   = '0;
+    ax.ax_size  = 3;
+    ax.ax_burst = axi_pkg::BURST_INCR;
+    axi_drv.send_ar(ax);
+    axi_drv.recv_r(r);
+    if (r.r_resp != axi_pkg::RESP_DECERR) begin
+      $error("[DECODE] Alias read with full decode returned response %0d", r.r_resp);
+    end
+  endtask
+
   task automatic check_large_rule_distance(input axi_ctrl_master_t axi_drv);
     localparam axi_addr_t ReadAddr = axi_addr_t'(32'h802f_0002);
     localparam int unsigned NumBeats = 121;
@@ -1444,18 +1474,6 @@ module axi_hyper_tb
     @(posedge rst_n);
     mst_scoreboard.monitor();
 
-    // Map each chip to a distinct 16 MiB host-address window.
-    if (NumConnectedChips > 1) begin
-      reg_master.send_write(32'h444, 32'h8200_0000, '1, s_reg_error);
-      if (s_reg_error != 1'b0) $error("unexpected error");
-      reg_master.send_write(32'h440, 32'h8100_0000, '1, s_reg_error);
-      if (s_reg_error != 1'b0) $error("unexpected error");
-    end
-    reg_master.send_write(32'h404, 32'h8100_0000, '1, s_reg_error);
-    if (s_reg_error != 1'b0) $error("unexpected error");
-    reg_master.send_write(32'h400, 32'h8000_0000, '1, s_reg_error);
-    if (s_reg_error != 1'b0) $error("unexpected error");
-
     reg_master.send_write(32'h418, TbRxDelayLineTaps, '1, s_reg_error);
     if (s_reg_error != 1'b0) $error("unexpected error");
     reg_master.send_write(32'h300, TbTxDelayLineTaps, '1, s_reg_error);
@@ -1473,6 +1491,24 @@ module axi_hyper_tb
     apply_config(reg_master);
     reg_master.send_read(32'h010, reg_read, s_reg_error);
     if (s_reg_error != 1'b0 || reg_read[2] || reg_read[1]) $error("APPLY did not clear STATUS.dirty/busy");
+
+    check_reset_decode(axi_ctrl_mst);
+    // Map each chip to a distinct 16 MiB host-address window.
+    if (NumConnectedChips > 1) begin
+      reg_master.send_write(32'h444, 32'h8200_0000, '1, s_reg_error);
+      if (s_reg_error != 1'b0) $error("unexpected error");
+      reg_master.send_write(32'h440, 32'h8100_0000, '1, s_reg_error);
+      if (s_reg_error != 1'b0) $error("unexpected error");
+    end
+    reg_master.send_write(32'h404, 32'h8100_0000, '1, s_reg_error);
+    if (s_reg_error != 1'b0) $error("unexpected error");
+    reg_master.send_write(32'h400, 32'h8000_0000, '1, s_reg_error);
+    if (s_reg_error != 1'b0) $error("unexpected error");
+    // Full decode, as after boot; the range-edge checks rely on address bit 31.
+    reg_master.send_write(32'h100, 32'h101, '1, s_reg_error);
+    if (s_reg_error != 1'b0) $error("unexpected error");
+    apply_config(reg_master);
+    check_full_decode(axi_ctrl_mst);
 
     if (pad_matrix) begin
       #600350ns;
@@ -1601,7 +1637,7 @@ module axi_hyper_tb
        $display("= Use only phy 0          =");
        $display("===========================");
 
-       reg_master.send_write(32'h100,1'b0,'1,s_reg_error);
+       reg_master.send_write(32'h100, 32'h100, '1, s_reg_error); // single PHY, keep full decode
        apply_config(reg_master);
        if (s_reg_error != 1'b0) $error("unexpected error");
 

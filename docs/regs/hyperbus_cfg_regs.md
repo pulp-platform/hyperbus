@@ -11,7 +11,7 @@ Don't override. Generated from: hyperbus_cfg_regs
 - Base Offset: 0x0
 - Size: 0x1000
 
-<p>HyperBus controller configuration register map. Enabled chip ranges must be 4 MiB aligned, ordered by chip-select index, and non-overlapping.</p>
+<p>HyperBus controller configuration register map. Enabled chip ranges must be 4 MiB aligned, ordered by chip-select index, and non-overlapping. Until frontend_cfg.full_decode is set, only address bits [30:0] of requests and ranges are decoded.</p>
 
 |Offset| Identifier |Name|
 |------|------------|----|
@@ -65,7 +65,7 @@ Don't override. Generated from: hyperbus_cfg_regs
 
 | Bits|Identifier|Access|Reset|Name|
 |-----|----------|------|-----|----|
-| 15:0|   minor  |   r  | 0x0 |  — |
+| 15:0|   minor  |   r  | 0x1 |  — |
 |31:16|   major  |   r  | 0x1 |  — |
 
 ### capability register
@@ -172,11 +172,16 @@ Don't override. Generated from: hyperbus_cfg_regs
 - Base Offset: 0x0
 - Size: 0x4
 
-<p>Frontend configuration. dual_phy must be 0 or 1.</p>
+<p>Frontend configuration. dual_phy and full_decode must be 0 or 1.</p>
 
-|Bits|Identifier|Access|Reset|Name|
-|----|----------|------|-----|----|
-|  0 | dual_phy |  rw  | 0x1 |  — |
+|Bits| Identifier|Access|Reset|Name|
+|----|-----------|------|-----|----|
+|  0 |  dual_phy |  rw  | 0x1 |  — |
+|  8 |full_decode|  rw  | 0x0 |  — |
+
+#### full_decode field
+
+<p>Decode all address bits. While clear, only bits [30:0] are decoded, so the reset ranges serve any 2 GiB-aligned base.</p>
 
 ## backend register file
 
